@@ -17,9 +17,24 @@ docs/        辅助文档与转换说明
 
 | 项目 | dev | prod |
 | ---- | --- | ---- |
-| LLM | 通义 qwen3.5-flash（tongyi 插件） | Qwen3.5-27B / DeepSeek（openai_api_compatible） |
+| LLM | 通义 qwen3.5-flash（tongyi 插件） | Qwen3.5-27B / DeepSeek（openai_api_compatible，可经后端模型中转） |
 | MySQL | host.docker.internal:3307 / audit_flow | 100.81.13.52:3306 / audit_flow |
 | 插件形式 | 新版本 marketplace 插件 | 依赖生产环境已安装插件 |
+
+## 模型中转与模型名改写
+
+后端已内置模型中转（见 `audit-backend/docs/llm-gateway.md`）：Dify 只认后端「模型管理」里的别名，真实模型由别名决定。上游模型改名或更换时，不需要再修改 DSL。
+
+`scripts/retarget_llm_model.py` 把 DSL 中 openai_api_compatible 的 LLM 引用（含数据分析 `rookie_text2data` 工具节点里的模型选择器）改成别名。脚本不会改写 `environments/` 下的快照，默认只演练：
+
+```bash
+python3 scripts/retarget_llm_model.py --env prod                 # 列出将要修改的位置（当前 prod 共 43 处）
+python3 scripts/retarget_llm_model.py --env prod --write         # 写到 build/retargeted/prod/，用于导入 Dify
+python3 scripts/retarget_llm_model.py --env prod --write \
+    --map '数据分析*=audit-analysis' --map '法律法规*=audit-legal'  # 按场景拆分别名
+```
+
+导入 Dify 并发布后，再用同步台导出，快照会自然更新。不想改 DSL 时，也可以直接把 Dify 里现有模型的地址和 Key 指向中转，并把「API endpoint中的模型名称」填成别名。
 
 ## 综合报告（SUMMARY_REPORT）多节点 DSL
 
